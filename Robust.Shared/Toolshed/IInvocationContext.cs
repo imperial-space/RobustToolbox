@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Robust.Shared.Imperial.Toolshed.Errors; // Imperial Space Stale Toolshed Context
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Toolshed.Errors;
@@ -24,6 +25,15 @@ public interface IInvocationContext
     /// </remarks>
     public bool CheckInvokable(CommandSpec command, out IConError? error)
     {
+        // Imperial Space Start Stale Toolshed Context
+        // A null session stands for the server console, so a player context without its live session must never pass.
+        if (User != null && Session == null)
+        {
+            error = new DetachedSessionError();
+            return false;
+        }
+        // Imperial Space End Stale Toolshed Context
+
         return Toolshed.CheckInvokable(command, Session, out error);
     }
 

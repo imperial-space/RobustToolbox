@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Robust.Shared.Console;
 using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Imperial.Toolshed.Errors; // Imperial Space Stale Toolshed Context
 using Robust.Shared.IoC;
 using Robust.Shared.Log;
 using Robust.Shared.Maths;
@@ -64,8 +65,11 @@ public sealed partial class ToolshedManager
 
         if (e.NewStatus == SessionStatus.InGame)
         {
-            DebugTools.AssertNull(ctx.Session);
-            DebugTools.AssertNull(ctx.Shell);
+            // Imperial Space Start Stale Toolshed Context
+            // DebugTools.AssertNull(ctx.Session);
+            // DebugTools.AssertNull(ctx.Shell);
+            // A command sent before the session reached InGame may have re-attached the shell already.
+            // Imperial Space End Stale Toolshed Context
             ctx.Shell = new ConsoleShell(_conHost, e.Session, false);
         }
     }
@@ -94,6 +98,11 @@ public sealed partial class ToolshedManager
             var shell = new ConsoleShell(_conHost, session, false);
             _contexts[session.UserId] = ctx = new(shell);
         }
+
+        // Imperial Space Start Stale Toolshed Context
+        if (ctx.Shell?.Player != session)
+            ctx.Shell = new ConsoleShell(_conHost, session, false);
+        // Imperial Space End Stale Toolshed Context
 
         ctx.ClearErrors();
 
@@ -126,6 +135,11 @@ public sealed partial class ToolshedManager
             _contexts[idx] = ourCtx;
         }
 
+        // Imperial Space Start Stale Toolshed Context
+        if (session.Player != null && ourCtx.Shell?.Player != session.Player)
+            ourCtx.Shell = session;
+        // Imperial Space End Stale Toolshed Context
+
         ourCtx.ClearErrors();
         ctx = ourCtx;
 
@@ -151,6 +165,14 @@ public sealed partial class ToolshedManager
         ctx.ClearErrors();
         result = null;
 
+        // Imperial Space Start Stale Toolshed Context
+        if (ctx.User != null && ctx.Session == null)
+        {
+            ctx.ReportError(new DetachedSessionError());
+            return false;
+        }
+        // Imperial Space End Stale Toolshed Context
+
         var parser = new ParserContext(command, this, ctx);
         if (!CommandRun.TryParse(parser, input?.GetType(), null, out var expr))
         {
@@ -168,12 +190,23 @@ public sealed partial class ToolshedManager
         if (!_contexts.TryGetValue(idx, out var ourCtx))
             ourCtx = _contexts[idx] = new OldShellInvocationContext(shell);
 
+        // Imperial Space Start Stale Toolshed Context
+        if (shell.Player != null && ourCtx.Shell?.Player != shell.Player)
+            ourCtx.Shell = shell;
+        // Imperial Space End Stale Toolshed Context
+
         return GetCompletions(ourCtx, command);
     }
 
     public CompletionResult? GetCompletions(IInvocationContext ctx, string command)
     {
         ctx.ClearErrors();
+
+        // Imperial Space Start Stale Toolshed Context
+        if (ctx.User != null && ctx.Session == null)
+            return CompletionResult.Empty;
+        // Imperial Space End Stale Toolshed Context
+
         var parser = new ParserContext(command, this, ctx);
         parser.GenerateCompletions = true;
         CommandRun.TryParse(parser, null, null, out _);
