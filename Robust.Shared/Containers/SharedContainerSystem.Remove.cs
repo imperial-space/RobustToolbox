@@ -68,6 +68,7 @@ public abstract partial class SharedContainerSystem
 
         // Unset flag (before parent change events are raised).
         meta.Flags &= ~MetaDataFlags.InContainer;
+        _transform.InvalidateLooseChildren(xform.ParentUid); // Imperial Space Lookup Loose Children
 
         // Implementation specific remove logic
         container.InternalRemove(toRemove, EntityManager);

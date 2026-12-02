@@ -578,6 +578,8 @@ namespace Robust.Shared.GameObjects
                     if (TransformQuery.TryComp(xform.ParentUid, out parentXform) && parentXform._children.Remove(e))
                         DebugTools.Assert($"Child entity {ToPrettyString(e)} was added to the parent's child set prior to being initialized?");
 
+                    parentXform?.LooseChildrenCached = false; // Imperial Space Lookup Loose Children
+
                     parentXform = null;
                     xform._parent = EntityUid.Invalid;
                     xform._anchored = false;
@@ -621,6 +623,7 @@ namespace Robust.Shared.GameObjects
                 {
                     _sawmill.Error($"A deleted entity was still the transform child of another entity. Parent: {ToPrettyString(uid, metadata)}.");
                     xform._children.Remove(child);
+                    xform.LooseChildrenCached = false; // Imperial Space Lookup Loose Children
                     continue;
                 }
 

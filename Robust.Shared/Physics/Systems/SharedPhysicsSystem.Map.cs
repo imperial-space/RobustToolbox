@@ -30,13 +30,22 @@ public partial class SharedPhysicsSystem
         DebugTools.Assert(body.Awake);
         DebugTools.Assert(!AwakeBodies.Contains(ent));
         AwakeBodies.Add(ent);
+        ScanJoinedBodyContacts(body); // Imperial Space Physics Awake Contact Scan
     }
 
     internal void RemoveSleepBody(Entity<PhysicsComponent, TransformComponent> ent)
     {
         DebugTools.Assert(!ent.Comp1.Awake);
-        DebugTools.Assert(AwakeBodies.Contains(ent));
-        AwakeBodies.Remove(ent);
+        // Imperial Space Start Physics Paused Awake Bodies
+        // DebugTools.Assert(AwakeBodies.Contains(ent));
+        // AwakeBodies.Remove(ent);
+        DebugTools.Assert(AwakeBodies.Contains(ent) || _heldBodies.Contains(ent));
+
+        if (!AwakeBodies.Remove(ent))
+            _heldBodies.Remove(ent);
+
+        ent.Comp1.HeldByPause = false;
+        // Imperial Space End Physics Paused Awake Bodies
     }
 
 

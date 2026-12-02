@@ -84,6 +84,7 @@ public abstract partial class SharedContainerSystem
         // Update metadata first, so that parent change events can check IsInContainer.
         DebugTools.Assert((meta.Flags & MetaDataFlags.InContainer) == 0, "invalid metadata flags before insertion");
         meta.Flags |= MetaDataFlags.InContainer;
+        _transform.InvalidateLooseChildren(transform.ParentUid); // Imperial Space Lookup Loose Children
 
         // Remove the entity and any children from broadphases.
         // This is done before changing can collide to avoid unecceary updates.

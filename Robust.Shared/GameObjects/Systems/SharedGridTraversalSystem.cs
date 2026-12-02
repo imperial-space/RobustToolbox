@@ -31,6 +31,7 @@ public sealed partial class SharedGridTraversalSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        InitializeFastPath(); // Imperial Space Grid Traversal Fast Path
         SubscribeLocalEvent<TransformStartupEvent>(OnStartup);
     }
 
@@ -95,6 +96,11 @@ public sealed partial class SharedGridTraversalSystem : EntitySystem
         var mapPos = xform.ParentUid == xform.MapUid
             ? xform.LocalPosition
             : Vector2.Transform(xform.LocalPosition, Transform(xform.ParentUid).LocalMatrix);
+
+        // Imperial Space Start Grid Traversal Fast Path
+        if (IsStillOnOwnGrid(xform, map, mapPos))
+            return;
+        // Imperial Space End Grid Traversal Fast Path
 
         // Change parent if necessary
         if (_mapManager.TryFindGridAt(map, mapPos, out var gridUid, out _))

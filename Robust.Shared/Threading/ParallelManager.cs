@@ -2,6 +2,7 @@
 using System.Threading;
 using Microsoft.Extensions.ObjectPool;
 using Robust.Shared.Configuration;
+using Robust.Shared.Imperial.Threading.Types; // Imperial Space Parallel Caller Participation
 using Robust.Shared.IoC;
 using Robust.Shared.Log;
 
@@ -102,6 +103,7 @@ internal sealed partial class ParallelManager : IParallelManagerInternal
     {
         _sawmill = _logs.GetSawmill("parallel");
         _cfg.OnValueChanged(CVars.ThreadParallelCount, UpdateCVar, true);
+        InitializeCallerParticipation(); // Imperial Space Parallel Caller Participation
     }
 
     public void AddAndInvokeParallelCountChanged(Action changed)
@@ -185,6 +187,14 @@ internal sealed partial class ParallelManager : IParallelManagerInternal
             ProcessSerialNow(job, amount);
             return;
         }
+
+        // Imperial Space Start Parallel Caller Participation
+        if (_blockingMode == ParallelBlockingMode.Caller)
+        {
+            ProcessNowWithCaller(job, amount);
+            return;
+        }
+        // Imperial Space End Parallel Caller Participation
 
         var tracker = InternalProcess(job, amount);
         tracker.Event.WaitHandle.WaitOne();

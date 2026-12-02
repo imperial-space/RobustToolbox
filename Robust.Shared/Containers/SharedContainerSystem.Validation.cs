@@ -38,6 +38,7 @@ public abstract partial class SharedContainerSystem : EntitySystem
                 // CBF updating all maps. meta-data flags now get saved, eventually we should be able to just initialize
                 // entities in containers without having to "re-insert" them.
                 meta.Flags |= MetaDataFlags.InContainer;
+                _transform.InvalidateLooseChildren(xform.ParentUid); // Imperial Space Lookup Loose Children
                 _lookup.RemoveFromEntityTree(ent, xform);
                 RecursivelyUpdatePhysics((ent, xform, physics));
 

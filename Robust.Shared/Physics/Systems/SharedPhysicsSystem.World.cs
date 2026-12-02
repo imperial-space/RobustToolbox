@@ -50,9 +50,15 @@ public partial class SharedPhysicsSystem
     [ViewVariables]
     internal readonly HashSet<EntityUid> MovedGrids = new();
 
+    // Imperial Space Start Physics Paused Awake Bodies
+    // /// <summary>
+    // ///     All awake bodies in the game.
+    // /// </summary>
     /// <summary>
-    ///     All awake bodies in the game.
+    ///     All awake bodies in the game, except that the server keeps the awake bodies of paused entities out of it
+    ///     while they are at rest and nothing simulates them.
     /// </summary>
+    // Imperial Space End Physics Paused Awake Bodies
     [ViewVariables]
     public readonly HashSet<Entity<PhysicsComponent, TransformComponent>> AwakeBodies = new();
 

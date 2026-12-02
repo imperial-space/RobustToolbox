@@ -845,6 +845,18 @@ namespace Robust.Shared.Physics
             Assert(0 <= proxy && proxy < Capacity);
             Assert(_nodes[proxy].IsLeaf);
 
+            // Imperial Space Start Tree Move In Place
+            // While the box of the parent still covers the leaf, every ancestor does too and the tree stays valid,
+            // so the leaf does not have to be taken out and put back in. Queries test the box of the leaf itself.
+            var parent = _nodes[proxy].Parent;
+
+            if (parent != Proxy.Free && _nodes[parent].Aabb.Contains(aabb))
+            {
+                _nodes[proxy].Aabb = aabb;
+                return;
+            }
+            // Imperial Space End Tree Move In Place
+
             RemoveLeaf(proxy);
 
             _nodes[proxy].Aabb = aabb;

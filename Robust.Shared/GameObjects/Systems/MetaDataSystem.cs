@@ -1,6 +1,7 @@
 using System;
 using Robust.Shared.GameStates;
 using Robust.Shared.IoC;
+using Robust.Shared.Physics.Systems; // Imperial Space Physics Paused Awake Bodies
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
@@ -11,6 +12,8 @@ public abstract partial class MetaDataSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private SharedPhysicsSystem _physicsSystem = default!; // Imperial Space Physics Paused Awake Bodies
+    [Dependency] private SharedTransformSystem _transformSystem = default!; // Imperial Space Lookup Loose Children
 
     private EntityPausedEvent _pausedEvent;
 
@@ -106,6 +109,7 @@ public abstract partial class MetaDataSystem : EntitySystem
             DebugTools.Assert(metadata.PauseTime != null);
             var ev = new EntityUnpausedEvent(_timing.CurTime - metadata.PauseTime!.Value);
             metadata.PauseTime = null;
+            _physicsSystem.ReleasePausedBody(uid); // Imperial Space Physics Paused Awake Bodies
             RaiseLocalEvent(uid, ref ev);
         }
 
@@ -137,10 +141,21 @@ public abstract partial class MetaDataSystem : EntitySystem
         if (!_metaQuery.Resolve(entity, ref entity.Comp))
             return;
 
-        if (enabled)
-            entity.Comp.Flags |= flags;
-        else
+        // Imperial Space Start Lookup Loose Children
+        // if (enabled)
+        //     entity.Comp.Flags |= flags;
+        // else
+        //     RemoveFlag(entity, flags, entity.Comp);
+        if (!enabled)
+        {
             RemoveFlag(entity, flags, entity.Comp);
+            return;
+        }
+
+        var oldFlags = entity.Comp.Flags;
+        entity.Comp.Flags |= flags;
+        InvalidateLooseChildrenOnFlagChange(entity, oldFlags, entity.Comp.Flags);
+        // Imperial Space End Lookup Loose Children
     }
 
     public void AddFlag(EntityUid uid, MetaDataFlags flags, MetaDataComponent? comp = null)
@@ -164,7 +179,12 @@ public abstract partial class MetaDataSystem : EntitySystem
         var ev = new MetaFlagRemoveAttemptEvent(toRemove);
         RaiseLocalEvent(uid, ref ev, true);
 
+        // Imperial Space Start Lookup Loose Children
+        // component.Flags &= ~ev.ToRemove;
+        var oldFlags = component.Flags;
         component.Flags &= ~ev.ToRemove;
+        InvalidateLooseChildrenOnFlagChange(uid, oldFlags, component.Flags);
+        // Imperial Space End Lookup Loose Children
     }
 }
 

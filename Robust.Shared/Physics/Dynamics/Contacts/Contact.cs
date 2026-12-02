@@ -89,6 +89,18 @@ namespace Robust.Shared.Physics.Dynamics.Contacts
 
         internal ContactFlags Flags = ContactFlags.None;
 
+        // Imperial Space Start Physics Awake Contact Scan
+        /// <summary>
+        /// Value of the contact update that last gathered this contact, so that one update takes it only once.
+        /// </summary>
+        internal long ScanStamp;
+
+        /// <summary>
+        /// Position of the contact in the order contacts were created in, which is also the order of the list of all contacts.
+        /// </summary>
+        internal long Sequence;
+        // Imperial Space End Physics Awake Contact Scan
+
         internal Contact(IManifoldManager manifoldManager)
         {
             _manifoldManager = manifoldManager;

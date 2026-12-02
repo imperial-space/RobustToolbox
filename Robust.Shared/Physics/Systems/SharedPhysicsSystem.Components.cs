@@ -414,6 +414,12 @@ public partial class SharedPhysicsSystem
         if (dirty)
             DirtyField(uid, body, nameof(PhysicsComponent.LinearVelocity));
 
+        // Imperial Space Start Physics Paused Awake Bodies
+        // Set without waking, the body still has to be where content controllers look for moving bodies.
+        if (velocity != Vector2.Zero)
+            ReleasePausedBody(uid, body);
+        // Imperial Space End Physics Paused Awake Bodies
+
         return true;
     }
 
@@ -451,6 +457,11 @@ public partial class SharedPhysicsSystem
         if (body.Awake == value)
         {
             DebugTools.Assert(!body.Awake || canWake);
+            // Imperial Space Start Physics Paused Awake Bodies
+            // Whatever wakes a body expects to find it among the awake bodies afterwards.
+            if (value)
+                ReleasePausedBody(uid, body);
+            // Imperial Space End Physics Paused Awake Bodies
             return;
         }
 

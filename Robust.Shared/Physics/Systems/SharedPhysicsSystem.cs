@@ -4,11 +4,13 @@ using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
+using Robust.Shared.Imperial.Physics.Types; // Imperial Space Physics Phase Metrics
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Collision;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Events;
+using Robust.Shared.Profiling;
 using Robust.Shared.Threading;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
@@ -48,6 +50,7 @@ namespace Robust.Shared.Physics.Systems
         [Dependency] private SharedDebugPhysicsSystem _debugPhysics = default!;
         [Dependency] private SharedJointSystem _joints = default!;
         [Dependency] private SharedTransformSystem _transform = default!;
+        [Dependency] private ProfManager _prof = default!;
         [Dependency] private CollisionWakeSystem _wakeSystem = default!;
 
         private int _substeps;
@@ -124,6 +127,7 @@ namespace Robust.Shared.Physics.Systems
             Subs.CVar(_cfg, CVars.AutoClearForces, OnAutoClearChange, true);
             Subs.CVar(_cfg, CVars.NetTickrate, UpdateSubsteps, true);
             Subs.CVar(_cfg, CVars.TargetMinimumTickrate, UpdateSubsteps, true);
+            InitializePausedBodies(); // Imperial Space Physics Paused Awake Bodies
         }
 
         private void OnPhysicsShutdown(EntityUid uid, PhysicsComponent component, ComponentShutdown args)
@@ -211,6 +215,12 @@ namespace Robust.Shared.Physics.Systems
             DebugTools.Assert(!Deleted(uid));
             _joints.ClearJoints(uid);
 
+            // Imperial Space Start Physics Awake Contact Scan
+            // Contacts of a body that left the map get destroyed by the next contact update, awake or not.
+            if (body != null && xform.MapUid == null)
+                QueueContactScan(body);
+            // Imperial Space End Physics Awake Contact Scan
+
             foreach (var child in xform._children)
             {
                 if (XformQuery.TryGetComponent(child, out var childXform))
@@ -267,14 +277,20 @@ namespace Robust.Shared.Physics.Systems
             EffectiveCurTime = _gameTiming.CurTime;
             for (int i = 0; i < _substeps; i++)
             {
+                // Imperial Space Start Physics Phase Metrics
+                CountWork(PhysicsWorkKind.Substeps, 1);
+                var phaseStamp = StartPhaseTimer();
+                // Imperial Space End Physics Phase Metrics
                 var updateBeforeSolve = new PhysicsUpdateBeforeSolveEvent(prediction, frameTime);
                 RaiseLocalEvent(ref updateBeforeSolve);
+                LapPhase(PhysicsPhase.BeforeSolve, ref phaseStamp); // Imperial Space Physics Phase Metrics
 
                 // Find new contacts and (TODO: temporary) update any per-map virtual controllers
 
                 // Box2D does this at the end of a step and also here when there's a fixture update.
                 // Given external stuff can move bodies we'll just do this here.
                 _broadphase.FindNewContacts();
+                LapPhase(PhysicsPhase.FindNewContacts, ref phaseStamp); // Imperial Space Physics Phase Metrics
 
                 // TODO PHYSICS Fix Collision Mispredicts
                 // If a physics update induces a position update that brings fixtures into contact, the collision starts in the NEXT tick,
@@ -299,11 +315,14 @@ namespace Robust.Shared.Physics.Systems
                 // But that might be unnecessarily expensive for what are hopefully only infrequent mispredicts.
 
                 CollideContacts();
+                LapPhase(PhysicsPhase.CollideContacts, ref phaseStamp); // Imperial Space Physics Phase Metrics
 
                 Step(frameTime, prediction);
+                LapPhase(PhysicsPhase.Step, ref phaseStamp); // Imperial Space Physics Phase Metrics
 
                 var updateAfterSolve = new PhysicsUpdateAfterSolveEvent(prediction, frameTime);
                 RaiseLocalEvent(ref updateAfterSolve);
+                LapPhase(PhysicsPhase.AfterSolve, ref phaseStamp); // Imperial Space Physics Phase Metrics
 
                 // On last substep (or main step where no substeps occured) we'll update all of the lerp data.
                 if (i == _substeps - 1)

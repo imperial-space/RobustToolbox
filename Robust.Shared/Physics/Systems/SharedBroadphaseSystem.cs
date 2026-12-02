@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Imperial.Physics.Types; // Imperial Space Physics Phase Metrics
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -43,7 +44,7 @@ namespace Robust.Shared.Physics.Systems
          * Hence we need to check which broadphases it does intersect and checkar for colliding bodies.
          */
 
-        private BroadphaseContactJob _contactJob;
+        private BroadphaseContactJob _contactJob = default!;
 
         public override void Initialize()
         {
@@ -190,17 +191,26 @@ namespace Robust.Shared.Physics.Systems
             if (moveBuffer.Count == 0)
                 return;
 
+            // Imperial Space Start Physics Phase Metrics
+            _physicsSystem.CountWork(PhysicsWorkKind.MovedProxies, moveBuffer.Count);
+            var phaseStamp = _physicsSystem.StartPhaseTimer();
+            // Imperial Space End Physics Phase Metrics
             _contactJob.MoveBuffer.Clear();
 
             foreach (var proxy in moveBuffer)
             {
                 DebugTools.Assert(_xformQuery.GetComponent(proxy.Entity).Broadphase?.Uid != null);
                 _contactJob.MoveBuffer.Add(proxy);
+                _physicsSystem.HandleMovedBody(proxy); // Imperial Space Physics Paused Awake Bodies
             }
 
             var count = moveBuffer.Count;
 
             _parallel.ProcessNow(_contactJob, count);
+            // Imperial Space Start Physics Phase Metrics
+            _physicsSystem.CountWork(PhysicsWorkKind.NewPairs, _contactJob.Pairs.Count);
+            _physicsSystem.LapPhase(PhysicsPhase.FindNewContactsJob, ref phaseStamp);
+            // Imperial Space End Physics Phase Metrics
 
             foreach (var (proxyA, proxyB, flags) in _contactJob.Pairs)
             {
@@ -225,6 +235,8 @@ namespace Robust.Shared.Physics.Systems
 
                 _physicsSystem.AddPair(proxyA.FixtureId, proxyB.FixtureId, proxyA, proxyB, flags: contactFlags);
             }
+
+            _physicsSystem.LapPhase(PhysicsPhase.FindNewContactsMerge, ref phaseStamp); // Imperial Space Physics Phase Metrics
 
             moveBuffer.Clear();
             movedGrids.Clear();
@@ -517,6 +529,7 @@ namespace Robust.Shared.Physics.Systems
             foreach (var contact in fixture.Contacts.Values)
             {
                 contact.Flags |= ContactFlags.Filter;
+                _physicsSystem.QueueContactScan(contact); // Imperial Space Physics Awake Contact Scan
             }
 
             if (!Resolve(uid, ref xform))
@@ -592,7 +605,7 @@ namespace Robust.Shared.Physics.Systems
 
         internal delegate void BroadphaseCallback<TState>(Entity<BroadphaseComponent> entity, ref TState state);
 
-        private record struct BroadphaseContactJob() : IParallelRobustJob
+        private sealed class BroadphaseContactJob : IParallelRobustJob
         {
             public SharedBroadphaseSystem System = default!;
             public SharedTransformSystem TransformSys = default!;
@@ -609,6 +622,15 @@ namespace Robust.Shared.Physics.Systems
             // Box2D uses 64 but we have to do grid queries for each fixtureproxy which will add a fair bit of overhead.
             // Plus we also run events + trycomp for joints on top.
             public int BatchSize => 16;
+
+            // Imperial Space Start Broadphase Pair Batch
+            // Batches go through here now, so that what was worked out for one proxy is reused for the next.
+            // Execute stays as it was and still handles the proxies the batch cannot.
+            void IParallelRangeRobustJob.ExecuteRange(int startIndex, int endIndex)
+            {
+                System.FindPairsBatch(this, startIndex, endIndex);
+            }
+            // Imperial Space End Broadphase Pair Batch
 
             public void Execute(int index)
             {

@@ -35,6 +35,7 @@ using System.Numerics;
 using JetBrains.Annotations;
 using Microsoft.Extensions.ObjectPool;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Imperial.Physics.Types; // Imperial Space Physics Phase Metrics
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Collision;
@@ -186,6 +187,7 @@ public abstract partial class SharedPhysicsSystem
 
         InitializePool();
         EntityManager.EntityQueueDeleted += OnContactEntityQueueDel;
+        InitializeContactScan(); // Imperial Space Physics Awake Contact Scan
     }
 
     private void ShutdownContacts()
@@ -286,6 +288,7 @@ public abstract partial class SharedPhysicsSystem
 
         // Insert into world
         _activeContacts.AddLast(contact.MapNode);
+        contact.Sequence = NextContactSequence(); // Imperial Space Physics Awake Contact Scan
 
         // Connect to body A
         DebugTools.Assert(!fixA.Contacts.ContainsKey(fixB),
@@ -298,6 +301,9 @@ public abstract partial class SharedPhysicsSystem
             $"{ToPrettyString(contact.EntityA)} fixture {contact.FixtureAId} was already added to contacts of {ToPrettyString(contact.EntityB)} fixture {contact.FixtureBId}");
         fixB.Contacts.Add(fixA, contact);
         bodB.Contacts.AddLast(contact.BodyBNode);
+
+        QueueContactScan(contact); // Imperial Space Physics Awake Contact Scan
+        ReleaseHeldContactBodies(contact); // Imperial Space Physics Paused Awake Bodies
 
         // If it's a spawned static ent then need to wake any contacting entities.
         // The issue is that static ents can never be awake and if it spawns on an asleep entity never gets a contact.
@@ -344,6 +350,7 @@ public abstract partial class SharedPhysicsSystem
 
         DebugTools.Assert((contact.Flags & ContactFlags.PreInit) == 0);
         // Contact flag might be None here as CollideContacts() might destroy the contact after having removed the PreInit flag
+        CountWork(PhysicsWorkKind.DestroyedContacts, 1); // Imperial Space Physics Phase Metrics
 
         var fixtureA = contact.FixtureA!;
         var fixtureB = contact.FixtureB!;
@@ -396,6 +403,7 @@ public abstract partial class SharedPhysicsSystem
 
     internal void CollideContacts()
     {
+        var phaseStamp = StartPhaseTimer(); // Imperial Space Physics Phase Metrics
         // Due to the fact some contacts may be removed (and we need to update this array as we iterate).
         // the length may not match the actual contact count, hence we track the index.
         var contacts = ArrayPool<Contact>.Shared.Rent(ContactCount);
@@ -404,12 +412,20 @@ public abstract partial class SharedPhysicsSystem
         // Can be changed while enumerating
         // TODO: check for null instead?
         // Work out which contacts are still valid before we decide to update manifolds.
-        var node = _activeContacts.First;
+        // Imperial Space Start Physics Awake Contact Scan
+        // var node = _activeContacts.First;
+        //
+        // while (node != null)
+        // {
+        //     var contact = node.Value;
+        //     node = node.Next;
+        // The contacts to look at are gathered into the same buffer the surviving ones are written back to.
+        // That is safe because a contact is always read before anything can be written to its slot.
+        BeginContactScan(contacts);
 
-        while (node != null)
+        while (TryTakeScanContact(out var contact))
         {
-            var contact = node.Value;
-            node = node.Next;
+            // Imperial Space End Physics Awake Contact Scan
 
             // It's possible the contact was destroyed by content in which case we just skip it.
             if (!contact.Enabled)
@@ -556,11 +572,20 @@ public abstract partial class SharedPhysicsSystem
             contacts[index++] = contact;
         }
 
+        FinishContactScan(); // Imperial Space Physics Awake Contact Scan
+
+        // Imperial Space Start Physics Phase Metrics
+        CountWork(PhysicsWorkKind.Contacts, ContactCount);
+        CountWork(PhysicsWorkKind.LiveContacts, index);
+        LapPhase(PhysicsPhase.CollideContactsScan, ref phaseStamp);
+        // Imperial Space End Physics Phase Metrics
+
         var status = ArrayPool<ContactStatus>.Shared.Rent(index);
         var worldPoints = ArrayPool<FixedArray4<Vector2>>.Shared.Rent(index);
 
         // Update contacts all at once.
         BuildManifolds(contacts, index, status, worldPoints);
+        LapPhase(PhysicsPhase.CollideContactsManifolds, ref phaseStamp); // Imperial Space Physics Phase Metrics
 
         // Single-threaded so content doesn't need to worry about race conditions.
         for (var i = 0; i < index; i++)
@@ -581,6 +606,8 @@ public abstract partial class SharedPhysicsSystem
 
             RunContactEvents(status[i], contact, worldPoints[i]);
         }
+
+        LapPhase(PhysicsPhase.CollideContactsEvents, ref phaseStamp); // Imperial Space Physics Phase Metrics
 
         ArrayPool<Contact>.Shared.Return(contacts);
         ArrayPool<ContactStatus>.Shared.Return(status);
@@ -710,8 +737,13 @@ public abstract partial class SharedPhysicsSystem
 
         var uidA = contact.EntityA;
         var uidB = contact.EntityB;
-        var bodyATransform = GetPhysicsTransform(uidA);
-        var bodyBTransform = GetPhysicsTransform(uidB);
+        // Imperial Space Start Physics Contact Transform Lookup
+        // var bodyATransform = GetPhysicsTransform(uidA);
+        // var bodyBTransform = GetPhysicsTransform(uidB);
+        // The contact already holds both transforms, so they do not have to be looked up by entity again.
+        var bodyATransform = GetPhysicsTransform(uidA, contact.XformA);
+        var bodyBTransform = GetPhysicsTransform(uidB, contact.XformB);
+        // Imperial Space End Physics Contact Transform Lookup
 
         var contactStatus = contact.Update(bodyATransform, bodyBTransform, out wake[index]);
         status[index] = contactStatus;

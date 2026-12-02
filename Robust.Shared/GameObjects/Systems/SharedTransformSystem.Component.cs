@@ -39,6 +39,10 @@ public abstract partial class SharedTransformSystem
         xform._anchored = false;
         oldGridXform._children.Remove(uid);
         newGridXform._children.Add(uid);
+        // Imperial Space Start Lookup Loose Children
+        oldGridXform.LooseChildrenCached = false;
+        newGridXform.LooseChildrenCached = false;
+        // Imperial Space End Lookup Loose Children
         xform._parent = newGridUid;
         xform._anchored = true;
         var oldPos = xform._localPosition;
@@ -262,6 +266,7 @@ public abstract partial class SharedTransformSystem
             }
 
             parentXform._children.Add(uid);
+            parentXform.LooseChildrenCached = false; // Imperial Space Lookup Loose Children
         }
 
         InitializeGridUid(uid, component);
@@ -586,6 +591,10 @@ public abstract partial class SharedTransformSystem
 
             oldParent?._children.Remove(uid);
             newParent?._children.Add(uid);
+            // Imperial Space Start Lookup Loose Children
+            oldParent?.LooseChildrenCached = false;
+            newParent?.LooseChildrenCached = false;
+            // Imperial Space End Lookup Loose Children
 
             xform._parent = value.EntityId;
 
