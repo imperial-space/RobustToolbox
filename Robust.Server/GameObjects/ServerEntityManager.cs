@@ -48,6 +48,7 @@ namespace Robust.Server.GameObjects
         public override void Initialize()
         {
             _netEntSawmill = LogManager.GetSawmill("net.ent");
+            InitializeSlowMessages(); // Imperial Space Slow Entity Messages
 
             SetupNetworking();
             ReceivedSystemMessage += (_, systemMsg) => EventBus.RaiseEvent(EventSource.Network, systemMsg);
@@ -163,9 +164,14 @@ namespace Robust.Server.GameObjects
             {
                 while (_queue.Count != 0 && _queue.Peek().SourceTick <= _gameTiming.CurTick)
                 {
-                    DispatchEntityNetworkMessage(_queue.Take());
+                    // Imperial Space Start Slow Entity Messages
+                    // DispatchEntityNetworkMessage(_queue.Take());
+                    DispatchTimedEntityNetworkMessage(_queue.Take());
+                    // Imperial Space End Slow Entity Messages
                 }
             }
+
+            FinishTimedEntityNetworkMessages(); // Imperial Space Slow Entity Messages
 
             base.TickUpdate(frameTime, noPredictions, histogram);
 
