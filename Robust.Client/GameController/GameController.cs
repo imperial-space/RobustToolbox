@@ -172,10 +172,12 @@ namespace Robust.Client
             _modLoader.SetUseLoadContext(!ContentStart);
             var disableSandbox = Environment.GetEnvironmentVariable("ROBUST_DISABLE_SANDBOX") == "1";
 
-#if FULL_RELEASE
-            if (disableSandbox)
-                throw new InvalidOperationException("Full release builds do not support disabling the sandbox via an environment flag");
-#endif
+            // Imperial Space Start Unsandboxed Release Builds
+                // #if FULL_RELEASE
+            // if (disableSandbox)
+            //     throw new InvalidOperationException("Full release builds do not support disabling the sandbox via an environment flag");
+            // #endif
+            // Imperial Space End Unsandboxed Release Builds
 
             _modLoader.SetEnableSandboxing(!disableSandbox && Options.Sandboxing);
             if (!LoadModules())
